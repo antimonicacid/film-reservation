@@ -44,20 +44,17 @@ const modifyFilm = async (req, res) => {
     if (!req?.params?.id) return req.status(400).json({'message': 'An id is required'});
     const id = req.params.id;
 
-    try {
-        var query = ['UPDATE films SET ']
-        var set = [];
+    const allowed = ['title', 'description', 'genre', 'image'];
+    const updates = Object.fromEntries(
+        Object.entries(req.body).filter(([key]) => allowed.includes(key))
+    );
 
-        // If attribute to modify exists in JSON body, modify it. 
-        Object.keys(req.body).forEach((attribute) => {
-            if (attribute) {
-                set.push(attribute + ` = '${req.body[attribute]}'`)
-            }
-        });
-        
-        query += set.join(', ')
-        query += ` WHERE id = ${id} RETURNING *`;
-        const result = await sql.unsafe(query);
+    if (Object.keys(updates).length === 0) {
+        return res.status(400).json({'message': 'No valid fields to update'});
+    }
+
+    try {
+        const result = await sql`UPDATE films SET ${sql(updates)} WHERE id = ${id} RETURNING *`
         return res.status(200).json(result);
 
     } catch (err) {

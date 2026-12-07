@@ -35,21 +35,17 @@ const modifyShow = async (req, res) => {
     if (!req?.params?.id) return req.status(400).json({'message': 'An id is required'});
     const id = req.params.id;
 
-    var query = ['UPDATE shows SET ']
-    var set = [];
+    const allowed = ['price', 'capacity', 'date', 'time', 'film_id'];
+    const updates = Object.fromEntries(
+        Object.entries(req.body).filter(([key]) => allowed.includes(key))
+    );
 
-    // If attribute to modify exists in JSON body, modify it. 
-    Object.keys(req.body).forEach((attribute) => {
-        if (attribute) {
-            set.push(attribute + ` = '${req.body[attribute]}'`)
-        }
-    });
-    
-    query += set.join(', ')
-    query += ` WHERE id = ${id} RETURNING *`;
+    if (Object.keys(updates).length === 0) {
+        return res.status(400).json({'message': 'No valid fields to update'});
+    }
 
     try {
-        const result = await sql.unsafe(query);
+        const result = await sql`UPDATE shows SET ${sql(updates)} WHERE id = ${id} RETURNING *`;
         return res.status(200).json(result);
     } catch (err) {
         return res.status(500).json({'message': err.message});
